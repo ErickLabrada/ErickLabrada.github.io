@@ -1,75 +1,20 @@
-# QuantumMessHub
+# Erick Labrada: personal site
 
-This template should help get you started developing with Vue 3 in Vite.
-
-## Recommended IDE Setup
-
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+Astro site, English and Spanish. See `PROGRESS.md` for the build plan and status.
 
 ```sh
 pnpm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
-pnpm dev
-```
-
-### Type-Check, Compile and Minify for Production
-
-```sh
+pnpm dev         # http://localhost:4321
 pnpm build
 ```
 
-### Build for GitHub Pages
+## Deploying to Vercel
 
-```sh
-pnpm build:pages
-```
+1. Push the `dev` branch (or merge it into `main`) to GitHub.
+2. On vercel.com: **Add New → Project**, import `ErickLabrada/ErickLabrada.github.io`. Vercel detects Astro and pnpm on its own.
+3. In the project: **Storage → Upstash → Redis** (free tier) and connect it. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+4. **Settings → Environment Variables**: add `GITHUB_TOKEN`, a fine-grained token with no repository access
+   (it's only used to read your public contribution calendar).
+5. Deploy. Then set `site` in `astro.config.mjs` to the final domain (`*.vercel.app` or your own) and push again.
 
-This runs the production build and route regression tests, then creates
-`dist/projects/<slug>/index.html` for every project declared in `src/data/projects.ts`,
-including projects hidden from the archive. Each entry reuses Vite's bundled HTML
-and root-relative assets, with an English project title and description. The generator
-parses the TypeScript data without executing asset imports and rejects duplicate or
-unsafe slugs and missing metadata. Unknown project paths have no generated entry and
-retain GitHub Pages' normal 404 behavior.
-
-For a local hosting check, serve `dist` with a static server without SPA fallback:
-
-```sh
-python3 -m http.server 4173 --directory dist
-```
-
-Open and refresh `/projects/sales-agent-ai/`, `/projects/ticket-receiver/`, and
-`/projects/open-go-readme/`; verify their images and both languages. Confirm an
-unknown project path returns HTTP 404. GitHub Pages redirects directory URLs to
-their trailing-slash equivalents. Repeat these checks on the public site after
-deployment before sharing the direct case-study links. Initial English metadata
-is generated at build time; in-app and localized metadata updates are separate work.
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-pnpm lint
-```
+Without the Upstash variables the API falls back to in-memory storage (fine for `pnpm dev`, but resets on every deploy).

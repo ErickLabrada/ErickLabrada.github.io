@@ -1,0 +1,68 @@
+---
+/** A small wireframe model drawn with a hand-rolled projection, like the old Java 3D engine. Drag to rotate. */
+import Panel from '../Panel.astro';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.object')} wide aside={t('desk.drag')}>
+  <canvas data-wire role="img" aria-label={t('desk.objectLabel')}></canvas>
+  <p class="note">{t('desk.objectNote')}</p>
+</Panel>
+
+<script>
+  import { telescope } from '../../lib/wireframe';
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-wire]')) {
+    const ctx = canvas.getContext('2d')!;
+    const { vertices, edges } = telescope();
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const stroke = getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() || '#ffd9a0';
+    let ay = 0.6, ax = -0.35, visible = false;
+    let drag: { x: number; y: number; ay: number; ax: number } | null = null;
+
+    const draw = () => {
+      const w = canvas.clientWidth, h = canvas.clientHeight, d = devicePixelRatio || 1;
+      if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.2;
+      const pts = vertices.map(([x, y, z]) => {
+        const X = x * Math.cos(ay) - z * Math.sin(ay);
+        let Z = x * Math.sin(ay) + z * Math.cos(ay);
+        const Y = y * Math.cos(ax) - Z * Math.sin(ax);
+        Z = y * Math.sin(ax) + Z * Math.cos(ax);
+        const s = (Math.min(w, h) * 0.9) / (Z + 4.2); // perspective divide
+        return [w / 2 + X * s, h / 2 + Y * s - 10] as const;
+      });
+      ctx.beginPath();
+      for (const [a, b] of edges) { ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); }
+      ctx.stroke();
+    };
+    const loop = () => {
+      if (visible && !drag && !calm.matches) ay += 0.008;
+      draw();
+      if (visible && !calm.matches) requestAnimationFrame(loop);
+    };
+    new IntersectionObserver(([e]) => { const was = visible; visible = e.isIntersecting; if (visible && !was) loop(); }).observe(canvas);
+    new ResizeObserver(draw).observe(canvas);
+    canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, ay, ax }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      ay = drag.ay + (e.clientX - drag.x) * 0.01;
+      ax = drag.ax + (e.clientY - drag.y) * 0.01;
+      if (calm.matches) draw();
+    });
+    const end = () => { drag = null; };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    draw();
+  }
+</script>
+
+<style>
+  canvas { width: 100%; height: 200px; display: block; cursor: grab; touch-action: none; background: radial-gradient(circle at 50% 60%, #1d1828, #0f0d14); border-radius: 4px; }
+  canvas:active { cursor: grabbing; }
+  .note { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+</style>

@@ -1,0 +1,77 @@
+---
+import { languages, localizedPath, useTranslations, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const home = localizedPath(lang, '/');
+const links = [
+  ['#about', t('nav.about')],
+  ['#work', t('nav.work')],
+  ['#desk', t('nav.desk')],
+  ['#guestbook', t('nav.guestbook')],
+  ['#contact', t('nav.contact')],
+];
+---
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="logo" href={home}>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+        <path d="M11 1 L13 9 L21 11 L13 13 L11 21 L9 13 L1 11 L9 9Z" fill="var(--red)" />
+      </svg>
+      Erick Labrada
+    </a>
+    <ul>
+      {links.map(([href, label]) => <li><a href={href}>{label}</a></li>)}
+    </ul>
+    <div class="lang" role="group" aria-label={t('nav.language')}>
+      {(Object.keys(languages) as Lang[]).map((l) => (
+        <a
+          href={localizedPath(l, Astro.url.pathname)}
+          hreflang={l}
+          lang={l}
+          aria-current={l === lang ? 'true' : undefined}
+          aria-label={languages[l]}
+        >{l}</a>
+      ))}
+    </div>
+  </nav>
+</header>
+
+<style>
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(11, 10, 15, 0.82);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid #ffffff0d;
+  }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding-block: 6px; }
+  .logo {
+    display: flex; align-items: center; gap: 8px; margin-right: auto;
+    font: 700 19px/1 var(--font-body); letter-spacing: -0.01em;
+    color: var(--ink); text-decoration: none;
+  }
+  ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; margin: 0; padding: 0; }
+  ul a {
+    display: inline-block; font: 400 14px/40px var(--font-body); letter-spacing: 0.02em;
+    color: var(--soft); text-decoration: none; position: relative;
+  }
+  ul a::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 9px; height: 1px;
+    background: var(--glow); transform: scaleX(0); transform-origin: left; transition: transform 0.2s;
+  }
+  ul a:hover { color: var(--ink); }
+  ul a:hover::after, ul a:focus-visible::after { transform: scaleX(1); }
+  .lang { display: flex; align-items: center; font: 400 14px/1 var(--font-body); color: #ffffff30; }
+  .lang a {
+    display: inline-grid; place-items: center; min-height: 40px; min-width: 28px; padding: 0 4px;
+    color: var(--soft); text-decoration: none; letter-spacing: 0.04em;
+  }
+  .lang a + a::before { content: '/'; color: #ffffff30; margin-right: 8px; position: relative; left: -4px; }
+  .lang a + a { display: inline-flex; align-items: center; }
+  .lang a:hover { color: var(--ink); }
+  .lang a[aria-current] { color: var(--glow); }
+  @media (prefers-reduced-motion: reduce) { ul a::after { transition: none; } }
+</style>

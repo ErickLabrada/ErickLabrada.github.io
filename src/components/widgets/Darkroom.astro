@@ -1,0 +1,61 @@
+---
+/**
+ * Darkroom: a polaroid with one of Erick's photos, picked at random on each visit.
+ * It sits undeveloped (dark, sepia, blurred) and only develops while hovered or focused;
+ * clicking swaps in the next print, still undeveloped.
+ */
+import { Image } from 'astro:assets';
+import Panel from '../Panel.astro';
+import { photos } from '../../data/desk';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.darkroom')}>
+  <button type="button" class="polaroid" data-polaroid aria-label={t('desk.nextPhoto')}>
+    <span class="print">
+      {photos.map((p, i) => (
+        <Image src={p.src} alt={p.alt[lang]} widths={[300, 600]} sizes="300px" loading="lazy" data-photo={i} class={i === 0 ? 'on' : undefined} />
+      ))}
+    </span>
+    <span class="caption">{t('desk.develop')}</span>
+  </button>
+  <p class="note"><span data-count>1</span> / {photos.length} · {t('desk.photoNote')}</p>
+</Panel>
+
+<script>
+  for (const p of document.querySelectorAll<HTMLButtonElement>('[data-polaroid]')) {
+    const prints = [...p.querySelectorAll<HTMLImageElement>('[data-photo]')];
+    const count = p.parentElement!.querySelector<HTMLElement>('[data-count]')!;
+    let i = Math.floor(Math.random() * prints.length);
+    const show = (n: number) => {
+      prints.forEach((img, k) => img.classList.toggle('on', k === n));
+      count.textContent = String(n + 1);
+    };
+    show(i);
+    p.addEventListener('click', () => { i = (i + 1) % prints.length; show(i); });
+  }
+</script>
+
+<style>
+  .polaroid {
+    display: block; width: 100%; max-width: 250px; margin: 0 auto; border: 0; cursor: pointer; text-align: center;
+    background: #f3efe6; padding: 10px 10px 14px; transform: rotate(-2.5deg);
+    box-shadow: 0 8px 20px #000a; transition: transform 0.3s;
+  }
+  .polaroid:hover { transform: rotate(-1deg) scale(1.01); }
+  .polaroid:active { transform: rotate(1.5deg) scale(0.99); }
+  .print { display: grid; aspect-ratio: 1; overflow: hidden; background: #1b1712; }
+  .print :global(img) {
+    grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; display: block; visibility: hidden;
+    filter: sepia(1) brightness(0.3) contrast(0.6) blur(2px); transition: filter 1.6s ease;
+  }
+  .print :global(img.on) { visibility: visible; }
+  .polaroid:hover .print :global(img), .polaroid:focus-visible .print :global(img) { filter: none; }
+  .caption { display: block; color: #222; font: 700 19px/1 var(--font-hand); margin-top: 8px; }
+  .note { font-size: 13px; color: var(--soft); margin: 12px 0 0; text-align: center; font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    .print :global(img) { transition: none; }
+  }
+</style>

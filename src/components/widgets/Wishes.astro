@@ -1,0 +1,84 @@
+---
+/**
+ * Shooting stars cross the page every so often; clicking one (or the button) makes a wish.
+ * The counter is shared through /api/wishes; if the API is unreachable it falls back to this browser only.
+ */
+import Panel from '../Panel.astro';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.wishes')}>
+  <p class="count" data-wishes>0</p>
+  <p class="hint">{t('desk.wishHint')}</p>
+  <button type="button" class="btn" data-wish>{t('desk.makeWish')}</button>
+</Panel>
+<button type="button" class="meteor" data-meteor tabindex="-1" aria-label={t('desk.makeWish')}></button>
+<div class="toast" data-toast role="status">✦ {t('desk.wishMade')}</div>
+
+<script>
+  const KEY = 'wishes-local';
+  const count = document.querySelector<HTMLElement>('[data-wishes]')!;
+  const meteor = document.querySelector<HTMLButtonElement>('[data-meteor]')!;
+  const toast = document.querySelector<HTMLElement>('[data-toast]')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let wishes = 0;
+  let shared = true;
+  try { wishes = (await (await fetch('/api/wishes')).json()).wishes; } catch {
+    shared = false;
+    try { wishes = Number(localStorage.getItem(KEY)) || 0; } catch {}
+  }
+  count.textContent = String(wishes);
+  let hide: number | undefined;
+
+  const wish = async () => {
+    wishes += 1; // optimistic
+    count.textContent = String(wishes);
+    if (shared) {
+      try { const r = await (await fetch('/api/wishes', { method: 'POST' })).json(); wishes = r.wishes; count.textContent = String(wishes); } catch {}
+    } else {
+      try { localStorage.setItem(KEY, String(wishes)); } catch {}
+    }
+    toast.classList.add('on');
+    clearTimeout(hide);
+    hide = window.setTimeout(() => toast.classList.remove('on'), 1600);
+  };
+
+  const fly = () => {
+    if (calm.matches || document.hidden) return;
+    const w = innerWidth, h = innerHeight;
+    const x0 = Math.random() * w * 0.6, y0 = Math.random() * h * 0.3;
+    meteor.style.setProperty('--x0', `${x0}px`);
+    meteor.style.setProperty('--y0', `${y0}px`);
+    meteor.style.setProperty('--x1', `${x0 + w * 0.45}px`);
+    meteor.style.setProperty('--y1', `${y0 + w * 0.21}px`);
+    meteor.classList.remove('go');
+    void meteor.offsetWidth; // restart the animation
+    meteor.classList.add('go');
+  };
+
+  document.querySelector('[data-wish]')!.addEventListener('click', wish);
+  meteor.addEventListener('click', () => { meteor.classList.remove('go'); wish(); });
+  meteor.addEventListener('animationend', () => meteor.classList.remove('go'));
+  setTimeout(fly, 2500);
+  setInterval(fly, 11000);
+</script>
+
+<style>
+  .count { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--glow); text-align: center; margin: 8px 0 4px; }
+  .hint { font-size: 14px; color: var(--soft); text-align: center; margin: 0 0 12px; }
+  .btn { align-self: center; }
+  .meteor { position: fixed; z-index: 40; top: 0; left: 0; width: 150px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer; opacity: 0; pointer-events: none; }
+  .meteor::before { content: ''; position: absolute; right: 0; top: 50%; width: 150px; height: 2px; margin-top: -1px; background: linear-gradient(90deg, transparent, #fff); border-radius: 2px; }
+  .meteor::after { content: ''; position: absolute; right: -3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px 3px var(--glow); }
+  .meteor.go { pointer-events: auto; animation: fly 1.8s linear forwards; }
+  @keyframes fly {
+    0% { opacity: 0; transform: translate(var(--x0), var(--y0)) rotate(25deg); }
+    10%, 85% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--x1), var(--y1)) rotate(25deg); }
+  }
+  .toast { position: fixed; z-index: 41; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--glow); color: var(--glow); padding: 10px 16px; border-radius: 999px; font-weight: 700; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast:global(.on) { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .meteor { display: none; } }
+</style>

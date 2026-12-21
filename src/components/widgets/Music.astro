@@ -1,0 +1,345 @@
+---
+/**
+ * "Now spinning": our own turntable UI on top of SoundCloud's Widget API.
+ * SoundCloud's embedded player is loaded but kept invisible; the page drives it (play, skip, seek,
+ * volume) and shows the track, the uploader and a link back to the track on SoundCloud, as
+ * SoundCloud's API terms ask (credit the uploader, credit SoundCloud, visible backlink).
+ * Volume starts low (15%); the visitor can turn it up and the choice is remembered.
+ */
+import Panel from '../Panel.astro';
+import { records } from '../../data/desk';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.music')} wide>
+  {records.length === 0 ? (
+    <p class="empty">{t('desk.musicEmpty')}</p>
+  ) : (
+    <div
+      class="deck"
+      data-deck
+      data-l-play={t('desk.play')}
+      data-l-pause={t('desk.pause')}
+      data-l-tuning={t('desk.tuning')}
+    >
+      <div class="turntable" aria-hidden="true">
+        <div class="vinyl"><span class="label" data-label></span></div>
+        <div class="arm"></div>
+      </div>
+
+      <div class="side">
+        <div class="now" aria-live="polite">
+          <p class="track" data-track>{t('desk.tuning')}</p>
+          <p class="by" data-by>&nbsp;</p>
+        </div>
+
+        <div class="bar">
+          <span data-pos>0:00</span>
+          <input type="range" min="0" max="1000" value="0" step="1" data-seek aria-label={t('desk.seek')} disabled />
+          <span data-dur>0:00</span>
+        </div>
+
+        <div class="controls">
+          <button type="button" class="ctl" data-prev aria-label={t('desk.prev')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+          </button>
+          <button type="button" class="ctl play" data-play aria-label={t('desk.play')} disabled>
+            <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+            <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+          </button>
+          <button type="button" class="ctl" data-next aria-label={t('desk.next')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+          </button>
+          <label class="vol">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            <span class="sr">{t('desk.volume')}</span>
+            <input type="range" min="0" max="100" step="5" value="15" data-vol />
+          </label>
+        </div>
+
+        <p class="warn" data-warn role="status" hidden>
+          {t('desk.cantPlay')} <a data-warn-link href={records[0].url} target="_blank" rel="noopener">{t('desk.cantPlayLink')}</a>
+        </p>
+        <a class="credit" data-link href={records[0].url} target="_blank" rel="noopener">{t('desk.onSoundcloud')}</a>
+      </div>
+
+      <ol class="crate">
+        {records.map((r) => (
+          <li>
+            <button type="button" class="rec" data-url={r.url} data-sleeve={r.sleeve} data-start={r.start} aria-pressed="false" style={`--sleeve:${r.sleeve}`}>
+              <b>{r.title}</b><span>{r.artist}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div class="hidden-player" data-player></div>
+    </div>
+  )}
+</Panel>
+
+<script>
+  type Sound = { title: string; permalink_url: string; duration: number; user?: { username: string } };
+  type Widget = {
+    bind(ev: string, fn: (e?: { currentPosition: number; relativePosition: number }) => void): void;
+    load(url: string, opts: Record<string, unknown>): void;
+    toggle(): void; next(): void; prev(): void;
+    seekTo(ms: number): void; setVolume(v: number): void;
+    getCurrentSound(cb: (s: Sound | null) => void): void;
+    getSounds(cb: (list: Partial<Sound>[]) => void): void;
+    skip(index: number): void;
+  };
+  type SC = { Widget: ((el: HTMLIFrameElement) => Widget) & { Events: Record<string, string> } };
+
+  let api: Promise<SC> | undefined;
+  const loadApi = () =>
+    (api ??= new Promise((resolve, reject) => {
+      const s = Object.assign(document.createElement('script'), { src: 'https://w.soundcloud.com/player/api.js', async: true });
+      s.onload = () => resolve((window as unknown as { SC: SC }).SC);
+      s.onerror = reject;
+      document.head.append(s);
+    }));
+
+  const src = (url: string) =>
+    `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&visual=false` +
+    '&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false';
+  const clock = (ms: number) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const VOL_KEY = 'music-volume';
+
+  for (const deck of document.querySelectorAll<HTMLElement>('[data-deck]')) {
+    const $ = <T extends Element>(sel: string) => deck.querySelector<T>(sel)!;
+    const playBtn = $<HTMLButtonElement>('[data-play]');
+    const seek = $<HTMLInputElement>('[data-seek]');
+    const vol = $<HTMLInputElement>('[data-vol]');
+    const track = $<HTMLElement>('[data-track]');
+    const by = $<HTMLElement>('[data-by]');
+    const pos = $<HTMLElement>('[data-pos]');
+    const dur = $<HTMLElement>('[data-dur]');
+    const link = $<HTMLAnchorElement>('[data-link]');
+    const label = $<HTMLElement>('[data-label]');
+    const warn = $<HTMLElement>('[data-warn]');
+    const warnLink = $<HTMLAnchorElement>('[data-warn-link]');
+    const recs = [...deck.querySelectorAll<HTMLButtonElement>('.rec')];
+    const { lPlay, lPause, lTuning } = deck.dataset;
+
+    vol.value = localStorage.getItem(VOL_KEY) ?? vol.value;
+    let widget: Widget | undefined;
+    let duration = 0;
+    let dragging = false;
+    // Some tracks are DRM-protected and silently fail in browsers without Widevine (e.g. Brave's
+    // default). The widget doesn't reliably report that, so: if play was asked for and the
+    // position hasn't moved within a few seconds, show a note with a link to SoundCloud.
+    let watchdog: number | undefined;
+    const hideWarn = () => { clearTimeout(watchdog); warn.hidden = true; };
+    const expectAudio = () => {
+      clearTimeout(watchdog);
+      watchdog = window.setTimeout(() => {
+        warnLink.href = link.href;
+        warn.hidden = false;
+        setPlaying(false);
+      }, 7000);
+    };
+    // Some records start on a specific track (data-start). On the first load nothing autoplays,
+    // so the jump waits for the visitor's first press of play.
+    let cue: string | undefined;
+    const playCue = (fallback: () => void) => {
+      const want = cue?.toLowerCase();
+      cue = undefined;
+      if (!widget || !want) return fallback();
+      widget.getSounds((list) => {
+        const i = list.findIndex((s) => s.title?.toLowerCase().includes(want));
+        if (i > 0) widget!.skip(i);
+        else fallback();
+      });
+    };
+
+    const setPlaying = (on: boolean) => {
+      deck.classList.toggle('playing', on);
+      playBtn.setAttribute('aria-label', on ? lPause! : lPlay!);
+    };
+    const refreshSound = () =>
+      widget?.getCurrentSound((s) => {
+        if (!s) return;
+        duration = s.duration;
+        dur.textContent = clock(s.duration);
+        track.textContent = s.title;
+        by.textContent = s.user?.username ?? '';
+        link.href = s.permalink_url;
+      });
+    const pick = (btn: HTMLButtonElement) => {
+      recs.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      label.style.background = btn.dataset.sleeve!;
+    };
+
+    // Build the invisible SoundCloud player on the first record in the crate (New Life Will Grow).
+    const first = recs[0];
+    pick(first);
+    cue = first.dataset.start;
+    const crate = first.closest<HTMLElement>('.crate')!;
+    crate.scrollLeft = first.parentElement!.offsetLeft - crate.offsetLeft;
+    const frame = Object.assign(document.createElement('iframe'), {
+      src: src(first.dataset.url!),
+      title: 'SoundCloud',
+      allow: 'autoplay',
+      tabIndex: -1,
+    });
+    frame.setAttribute('aria-hidden', 'true');
+    $<HTMLElement>('[data-player]').append(frame);
+
+    loadApi()
+      .then((SC) => {
+        const w = SC.Widget(frame);
+        const E = SC.Widget.Events;
+        const applyVolume = () => w.setVolume(Number(vol.value));
+        w.bind(E.READY, () => {
+          widget = w;
+          applyVolume();
+          playBtn.disabled = false;
+          seek.disabled = false;
+          refreshSound();
+        });
+        w.bind(E.PLAY, () => { applyVolume(); setPlaying(true); refreshSound(); });
+        w.bind(E.PAUSE, () => { clearTimeout(watchdog); setPlaying(false); });
+        w.bind(E.FINISH, () => setPlaying(false));
+        if (E.ERROR) w.bind(E.ERROR, () => { warnLink.href = link.href; warn.hidden = false; setPlaying(false); });
+        w.bind(E.PLAY_PROGRESS, (e) => {
+          if (e && e.currentPosition > 0) hideWarn();
+          if (!e || dragging) return;
+          pos.textContent = clock(e.currentPosition);
+          seek.value = String(Math.round(e.relativePosition * 1000));
+        });
+      })
+      .catch(() => { track.textContent = lTuning!; });
+
+    playBtn.addEventListener('click', () => {
+      if (!deck.classList.contains('playing')) expectAudio();
+      cue ? playCue(() => widget?.toggle()) : widget?.toggle();
+    });
+    $<HTMLButtonElement>('[data-next]').addEventListener('click', () => { expectAudio(); widget?.next(); });
+    $<HTMLButtonElement>('[data-prev]').addEventListener('click', () => { expectAudio(); widget?.prev(); });
+    vol.addEventListener('input', () => {
+      localStorage.setItem(VOL_KEY, vol.value);
+      widget?.setVolume(Number(vol.value));
+    });
+    seek.addEventListener('input', () => {
+      dragging = true;
+      pos.textContent = clock((duration * Number(seek.value)) / 1000);
+    });
+    seek.addEventListener('change', () => {
+      dragging = false;
+      widget?.seekTo((duration * Number(seek.value)) / 1000);
+    });
+    recs.forEach((btn) =>
+      btn.addEventListener('click', () => {
+        if (!widget) return;
+        pick(btn);
+        hideWarn();
+        expectAudio();
+        cue = btn.dataset.start;
+        track.textContent = lTuning!;
+        by.innerHTML = '&nbsp;';
+        seek.value = '0';
+        pos.textContent = '0:00';
+        widget.load(btn.dataset.url!, {
+          auto_play: true, hide_related: true, show_comments: false, show_reposts: false, visual: false,
+          callback: () => { widget?.setVolume(Number(vol.value)); refreshSound(); if (cue) playCue(() => {}); },
+        });
+      }),
+    );
+  }
+</script>
+
+<style>
+  .deck { display: grid; grid-template-columns: auto 1fr; gap: 14px 20px; align-items: center; position: relative; }
+
+  /* turntable */
+  .turntable { position: relative; width: 140px; height: 140px; }
+  .vinyl {
+    position: absolute; inset: 4px; border-radius: 50%; box-shadow: 0 0 0 3px #000, 0 8px 20px #0008;
+    background: repeating-radial-gradient(circle, #111 0 2px, #1c1c1c 3px 4px);
+    animation: spin 2.4s linear infinite; animation-play-state: paused;
+  }
+  .vinyl::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 20deg, transparent 0 40deg, #ffffff18 55deg, transparent 70deg 220deg, #ffffff10 235deg, transparent 250deg); }
+  .label { position: absolute; inset: 37%; border-radius: 50%; background: var(--red); box-shadow: inset 0 0 0 6px #0003; transition: background 0.3s; }
+  .label::after { content: ''; position: absolute; inset: 44%; border-radius: 50%; background: #0b0a0f; }
+  .arm {
+    position: absolute; top: -2px; right: -6px; width: 6px; height: 84px; border-radius: 3px;
+    background: linear-gradient(#cfc8bb, #8f887c); transform-origin: 50% 6px; transform: rotate(8deg);
+    transition: transform 0.6s ease;
+  }
+  .arm::before { content: ''; position: absolute; top: -4px; left: -5px; width: 16px; height: 16px; border-radius: 50%; background: #3a3545; box-shadow: 0 0 0 2px #8f887c; }
+  .arm::after { content: ''; position: absolute; bottom: -6px; left: -3px; width: 12px; height: 14px; border-radius: 2px; background: #cfc8bb; }
+  .deck:global(.playing) .vinyl { animation-play-state: running; }
+  .deck:global(.playing) .arm { transform: rotate(28deg); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* now playing */
+  .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .now p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track { font-weight: 700; font-size: 17px; color: var(--ink); }
+  .by { font-size: 13px; color: var(--soft); }
+  .bar { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .bar input { flex: 1; }
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .ctl {
+    width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+    background: #1a1622; border: 1px solid var(--line); color: var(--ink); padding: 0;
+  }
+  .ctl svg { width: 16px; height: 16px; fill: currentColor; }
+  .ctl:hover:not(:disabled) { border-color: var(--glow); color: var(--glow); }
+  .ctl.play { width: 46px; height: 46px; background: var(--glow); border-color: var(--glow); color: #1a1410; }
+  .ctl.play:hover:not(:disabled) { color: #1a1410; filter: brightness(1.08); }
+  .ctl.play svg { width: 20px; height: 20px; }
+  .ctl:disabled { opacity: 0.5; cursor: wait; }
+  .i-pause { display: none; }
+  .deck:global(.playing) .i-pause { display: block; }
+  .deck:global(.playing) .i-play { display: none; }
+  .vol { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--soft); }
+  .vol svg { width: 18px; height: 18px; fill: currentColor; }
+  .vol input { width: 96px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .credit { font-size: 12px; color: var(--soft); align-self: flex-start; }
+  .warn { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--ink); background: #ff4f3f1a; border: 1px solid #ff4f3f55; border-radius: 4px; padding: 6px 10px; }
+  .warn a { color: var(--glow); }
+  .credit:hover { color: var(--glow); }
+
+  /* sliders */
+  input[type='range'] { appearance: none; height: 4px; border-radius: 2px; background: var(--line); accent-color: var(--glow); cursor: pointer; }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--glow); border: 0; }
+  input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--glow); border: 0; }
+  input[type='range']:disabled { opacity: 0.5; cursor: wait; }
+
+  /* crate: a horizontal, scrollable row of sleeves */
+  .crate {
+    grid-column: 1 / -1; list-style: none; margin: 0; padding: 0 0 6px; display: flex; gap: 8px; overflow-x: auto;
+    overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  .crate li { flex: none; scroll-snap-align: start; }
+  .rec {
+    width: 150px; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 8px 12px; cursor: pointer;
+    background: #1a1622; color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--sleeve, var(--red)); border-radius: 3px; font: inherit;
+  }
+  .rec b { font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rec span { color: var(--soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rec[aria-pressed='true'], .rec:hover { border-color: var(--glow); border-left-color: var(--sleeve); }
+
+  /* SoundCloud's own player stays loaded but out of sight */
+  .hidden-player { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; left: 0; bottom: 0; }
+  .hidden-player :global(iframe) { width: 300px; height: 166px; border: 0; }
+
+  .empty { margin: 0; font: 700 22px/1.2 var(--font-hand); color: var(--soft); }
+  @media (max-width: 560px) {
+    .deck { grid-template-columns: 1fr; }
+    .turntable { justify-self: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vinyl { animation: none; }
+    .arm { transition: none; }
+  }
+</style>

@@ -1,0 +1,48 @@
+---
+import Panel from '../Panel.astro';
+import { skyEvents } from '../../data/desk';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const events = skyEvents.map((e) => ({ name: e.name[lang], at: e.at, note: e.note[lang] }));
+const units = [t('desk.days'), t('desk.hours'), t('desk.min'), t('desk.sec')];
+---
+<Panel label={t('desk.event')}>
+  <div data-event={JSON.stringify(events)}>
+    <p class="name" data-name>{events[0].name}</p>
+    <div class="cd" role="timer" aria-live="off">
+      {units.map((u) => <div><b data-unit>--</b><span>{u}</span></div>)}
+    </div>
+    <p class="note" data-note>{events[0].note}</p>
+  </div>
+</Panel>
+
+<script>
+  for (const el of document.querySelectorAll<HTMLElement>('[data-event]')) {
+    const events: { name: string; at: string; note: string }[] = JSON.parse(el.dataset.event!);
+    const cells = el.querySelectorAll('[data-unit]');
+    const tick = () => {
+      const now = Date.now();
+      const e = events.find((x) => new Date(x.at).getTime() > now) ?? events[events.length - 1];
+      let ms = Math.max(0, new Date(e.at).getTime() - now);
+      [864e5, 36e5, 6e4, 1e3].forEach((size, i) => {
+        const v = Math.floor(ms / size);
+        ms -= v * size;
+        cells[i].textContent = String(v).padStart(2, '0');
+      });
+      el.querySelector('[data-name]')!.textContent = e.name;
+      el.querySelector('[data-note]')!.textContent = e.note;
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+</script>
+
+<style>
+  .name { margin: 0; font-weight: 700; font-size: 18px; line-height: 1.2; }
+  .cd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; margin: 10px 0; }
+  .cd b { display: block; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .cd span { font-size: 13px; color: var(--soft); }
+  .note { margin: 0; color: var(--soft); font-size: 14px; }
+</style>
