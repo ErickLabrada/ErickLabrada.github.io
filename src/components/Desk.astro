@@ -1,0 +1,67 @@
+---
+import SkyTonight from './widgets/SkyTonight.astro';
+import NextSkyEvent from './widgets/NextSkyEvent.astro';
+import Bookshelf from './widgets/Bookshelf.astro';
+import Darkroom from './widgets/Darkroom.astro';
+import Wishes from './widgets/Wishes.astro';
+import DeskObject from './widgets/DeskObject.astro';
+import Pet from './widgets/Pet.astro';
+import CommitSky from './widgets/CommitSky.astro';
+import Photons from './widgets/Photons.astro';
+import Guestbook from './widgets/Guestbook.astro';
+import Music from './widgets/Music.astro';
+import Contact from './Contact.astro';
+import { useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<section id="desk" class="wrap">
+  <div class="head">
+    <div>
+      <h2>{t('desk.title')}</h2>
+      <p class="sub">{t('desk.sub')}</p>
+    </div>
+    <Contact lang={lang} />
+  </div>
+  <div class="board">
+    <div class="cell" style="grid-area: sky"><SkyTonight lang={lang} /></div>
+    <div class="cell" style="grid-area: ev"><NextSkyEvent lang={lang} /></div>
+    <div class="cell" style="grid-area: dk"><Darkroom lang={lang} /></div>
+    <div class="cell" style="grid-area: mu"><Music lang={lang} /></div>
+    <div class="cell" style="grid-area: bk"><Bookshelf lang={lang} /></div>
+    <div class="cell" style="grid-area: ob"><DeskObject lang={lang} /></div>
+    <div class="cell" style="grid-area: pt"><Pet lang={lang} /></div>
+    <div class="cell" style="grid-area: wi"><Wishes lang={lang} /></div>
+    <div class="cell" style="grid-area: cs"><CommitSky lang={lang} /></div>
+    <div class="cell" style="grid-area: ph"><Photons lang={lang} /></div>
+    <div class="cell" style="grid-area: gb"><Guestbook lang={lang} /></div>
+  </div>
+</section>
+
+<style>
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; margin-bottom: 20px; }
+  .head .sub { margin: 0; }
+  /*
+   * 12-column board with uneven spans so the columns don't line up row to row.
+   * Each widget sits in a .cell that names its grid area.
+   */
+  .board {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      'sky sky sky sky sky ev  ev  ev  dk  dk  dk  dk'
+      'mu  mu  mu  mu  mu  mu  mu  mu  dk  dk  dk  dk'
+      'bk  bk  bk  bk  ob  ob  ob  ob  ob  pt  pt  pt'
+      'wi  wi  wi  cs  cs  cs  cs  cs  cs  ph  ph  ph'
+      'gb  gb  gb  gb  gb  gb  gb  gb  gb  gb  gb  gb';
+  }
+  .cell { display: grid; min-width: 0; }
+  .cell > :global(.panel) { grid-column: auto; grid-row: auto; }
+  @media (max-width: 1000px) {
+    .board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: none; grid-auto-flow: dense; }
+    .cell { grid-area: auto !important; }
+    .cell:has(> :global(.wide)), .cell:has(> :global(.full)) { grid-column: span 2 !important; }
+  }
+  @media (max-width: 560px) { .board { grid-template-columns: minmax(0, 1fr); } .board > .cell:has(*) { grid-column: auto !important; } }
+</style>

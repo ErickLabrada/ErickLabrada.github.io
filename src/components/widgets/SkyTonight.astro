@@ -1,0 +1,51 @@
+---
+import Panel from '../Panel.astro';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.sky')} wide>
+  <div class="sky" data-sky data-lang={lang}>
+    <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="28" fill="#2a2535" />
+      <path data-moon fill="var(--glow)" />
+    </svg>
+    <div>
+      <p class="phase" data-phase>—</p>
+      <p class="lit" data-lit>—</p>
+    </div>
+  </div>
+  <dl class="next">
+    <div><dt>{t('desk.fullMoon')}</dt><dd data-full>—</dd></div>
+    <div><dt>{t('desk.newMoon')}</dt><dd data-new>—</dd></div>
+  </dl>
+</Panel>
+
+<script>
+  import { moonInfo } from '../../lib/moon';
+  for (const el of document.querySelectorAll<HTMLElement>('[data-sky]')) {
+    const es = el.dataset.lang === 'es';
+    const m = moonInfo(new Date());
+    const names = es
+      ? ['luna nueva', 'creciente', 'cuarto creciente', 'gibosa creciente', 'luna llena', 'gibosa menguante', 'cuarto menguante', 'menguante']
+      : ['new moon', 'waxing crescent', 'first quarter', 'waxing gibbous', 'full moon', 'waning gibbous', 'last quarter', 'waning crescent'];
+    el.querySelector('[data-phase]')!.textContent = names[m.phaseIndex];
+    el.querySelector('[data-lit]')!.textContent = `${Math.round(m.illumination * 100)}% ${es ? 'iluminada' : 'lit'}`;
+    el.querySelector('[data-moon]')!.setAttribute('d', m.path(32, 28));
+    const days = (n: number) => (n < 1 ? (es ? 'hoy' : 'tonight') : `${es ? 'en' : 'in'} ${Math.round(n)} ${es ? 'días' : 'days'}`);
+    const panel = el.closest('.panel')!;
+    panel.querySelector('[data-full]')!.textContent = days(m.daysToFull);
+    panel.querySelector('[data-new]')!.textContent = days(m.daysToNew);
+  }
+</script>
+
+<style>
+  .sky { display: flex; gap: 16px; align-items: center; }
+  .phase { margin: 0; font-size: 24px; font-weight: 700; }
+  .lit { margin: 0; color: var(--soft); font-size: 14px; }
+  .next { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 0; }
+  .next div { border-top: 1px solid var(--line); padding-top: 8px; }
+  dt { color: var(--soft); font-size: 14px; }
+  dd { margin: 0; font-weight: 700; }
+</style>

@@ -1,0 +1,102 @@
+---
+import Constellation from './Constellation.astro';
+import { contact } from '../data/contact';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const [user, domain] = contact.email.split('@');
+const plate = [
+  [t('hero.location'), '27.48° N, 109.93° W · Sonora, MX'],
+  [t('hero.instruments'), 'Python · Go · TypeScript'],
+  [t('hero.offHours'), t('hero.offHoursText')],
+];
+---
+<section class="wrap hero">
+  <div>
+    <p class="status">
+      {t('hero.status')} <time id="local-clock">--:--</time> · {t('hero.in')}
+    </p>
+    <h1><span class="hi">{t('hero.hello')}</span> Erick Labrada</h1>
+    <p class="lede">{t('hero.lede')}<br />{t('hero.quip')}</p>
+    <dl class="plate">
+      {plate.map(([k, v, href]) => <div><dt>{k}</dt><dd>{href ? <a href={href} rel="noopener">{v} ↗</a> : v}</dd></div>)}
+      <div>
+        <dt>{t('hero.contact')}</dt>
+        <dd class="email">
+          <a href={`mailto:${contact.email}`}>{user}<wbr />@{domain}</a>
+          <button type="button" data-copy={contact.email} data-done={t('contact.copied')} aria-label={t('contact.copyLabel')}>{t('contact.copy')}</button>
+          <span class="sr-only" role="status" data-copy-status></span>
+        </dd>
+      </div>
+    </dl>
+    <div class="actions">
+      <a class="btn primary" href="/cv.pdf" target="_blank" rel="noopener">{t('hero.cv')}<span aria-hidden="true">↗</span><span class="sr-only">{t('hero.newTab')}</span></a>
+      <a class="btn" href={contact.linkedin.url} rel="me noopener">LinkedIn</a>
+      <a class="btn" href={contact.github.url} rel="me noopener">GitHub</a>
+    </div>
+  </div>
+  <Constellation label={t('sky.label')} caption={t('sky.caption')} hint={t('sky.hint')} lang={lang} />
+</section>
+
+<script>
+  const clock = document.getElementById('local-clock');
+  const tick = () => {
+    if (!clock) return;
+    clock.textContent = new Date().toLocaleTimeString(document.documentElement.lang === 'es' ? 'es-MX' : 'en-US', {
+      hour: '2-digit', minute: '2-digit', timeZone: 'America/Hermosillo',
+    });
+  };
+  tick();
+  setInterval(tick, 30_000);
+
+  const copy = document.querySelector<HTMLButtonElement>('[data-copy]')!;
+  const status = document.querySelector<HTMLElement>('[data-copy-status]')!;
+  const label = copy.textContent!;
+  let reset: number | undefined;
+  // Clipboard access needs https (or localhost); without it the mailto link still works.
+  if (!navigator.clipboard) copy.hidden = true;
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(copy.dataset.copy!); } catch { return; }
+    copy.textContent = status.textContent = copy.dataset.done!;
+    clearTimeout(reset);
+    reset = window.setTimeout(() => { copy.textContent = label; status.textContent = ''; }, 2000);
+  });
+</script>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: center;
+    padding-block: clamp(32px, 5vw, 64px);
+  }
+  .status { margin: 0 0 18px; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .status time { color: var(--ink); }
+  h1 { font-size: clamp(44px, 6.4vw, 74px); line-height: 0.95; letter-spacing: -0.03em; margin: 0 0 18px; }
+  .hi {
+    display: block; width: max-content; margin: 0 0 4px 4px; font: 700 clamp(24px, 2.6vw, 30px)/1 var(--font-hand);
+    letter-spacing: 0; color: var(--glow); transform: rotate(-4deg);
+  }
+  .lede { color: var(--soft); max-width: 46ch; margin: 0 0 24px; font-size: 18px; line-height: 1.55; }
+  .plate { margin: 0 0 28px; max-width: 500px; border-top: 1px solid var(--line); }
+  .plate div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .plate dt { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+  .plate dd { margin: 0; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .email { display: flex; justify-content: space-between; gap: 12px; }
+  .email a { color: var(--ink); text-decoration-color: var(--red); text-underline-offset: 4px; }
+  .email a:hover { color: var(--red); }
+  .email button {
+    flex: none; position: relative; padding: 0; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 14px; color: var(--glow);
+  }
+  .email button::before { content: ''; position: absolute; inset: -11px -10px; } /* 44px tap target without a taller row */
+  .email button:hover { color: var(--red); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn span { margin-left: 8px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 720px) { .hero { grid-template-columns: minmax(0, 1fr); } .plate div { grid-template-columns: 100px minmax(0, 1fr); } }
+  @media (max-width: 360px) { .email { flex-wrap: wrap; } }
+</style>

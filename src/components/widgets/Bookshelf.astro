@@ -1,0 +1,43 @@
+---
+import Panel from '../Panel.astro';
+import { books } from '../../data/desk';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.books')}>
+  <div class="shelf" data-shelf>
+    {books.map((b) => (
+      <button type="button" class:list={['spine', { current: b.current }]} aria-pressed="false" data-note={`${b.title[lang]}, ${b.author}${b.current ? ` · ${t('desk.reading')}` : ''}`} style={`background:${b.color};min-height:${b.height}px`}>
+        {(b.spine ?? b.title)[lang]}
+      </button>
+    ))}
+  </div>
+  <p class="bnote" data-bnote aria-live="polite">{t('desk.pickBook')}</p>
+</Panel>
+
+<script>
+  for (const shelf of document.querySelectorAll<HTMLElement>('[data-shelf]')) {
+    const note = shelf.parentElement!.querySelector('[data-bnote]')!;
+    shelf.addEventListener('click', (e) => {
+      const book = (e.target as HTMLElement).closest<HTMLButtonElement>('.spine');
+      if (!book) return;
+      shelf.querySelectorAll('.spine').forEach((s) => s.setAttribute('aria-pressed', String(s === book)));
+      note.textContent = book.dataset.note!;
+    });
+  }
+</script>
+
+<style>
+  .shelf { display: flex; align-items: flex-end; gap: 4px; min-height: 150px; padding-top: 12px; border-bottom: 6px solid #3a2c22; padding-inline: 4px; overflow-x: auto; }
+  .spine {
+    writing-mode: vertical-rl; transform: rotate(180deg); flex: none;
+    font: 700 13px/1 var(--font-body); color: #f5efe2; white-space: nowrap; text-align: center;
+    padding: 10px 0; border: 0; border-radius: 2px 2px 0 0; width: 34px; cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .spine:hover, .spine[aria-pressed='true'] { transform: rotate(180deg) translateY(8px); }
+  .spine.current { box-shadow: 0 0 0 2px var(--glow); }
+  .bnote { margin: 10px 0 0; font: 700 22px/1.2 var(--font-hand); color: var(--glow); min-height: 2.4em; }
+</style>

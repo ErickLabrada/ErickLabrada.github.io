@@ -1,0 +1,46 @@
+---
+/** Hidden extras. Konami code (↑↑↓↓←→←→BA) starts a meteor shower. More eggs can go here. */
+---
+<div class="shower" data-shower aria-hidden="true"></div>
+
+<script>
+  const code = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+  let pos = 0;
+  const shower = document.querySelector<HTMLElement>('[data-shower]')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const start = () => {
+    if (calm.matches) return;
+    const meteors = Array.from({ length: 36 }, () => {
+      const m = document.createElement('i');
+      m.style.left = `${Math.random() * 110 - 10}%`;
+      m.style.top = `${Math.random() * 40 - 20}%`;
+      m.style.animationDelay = `${Math.random() * 3}s`;
+      m.style.animationDuration = `${0.9 + Math.random() * 0.9}s`;
+      return m;
+    });
+    shower.replaceChildren(...meteors);
+    setTimeout(() => shower.replaceChildren(), 6000);
+  };
+
+  addEventListener('keydown', (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    pos = key === code[pos] ? pos + 1 : key === code[0] ? 1 : 0;
+    if (pos === code.length) { pos = 0; start(); }
+  });
+</script>
+
+<style>
+  .shower { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+  .shower :global(i) {
+    position: absolute; width: 120px; height: 2px; border-radius: 2px; opacity: 0;
+    background: linear-gradient(90deg, transparent, #fff);
+    transform: rotate(25deg);
+    animation: streak 1.2s linear forwards;
+  }
+  @keyframes streak {
+    0% { opacity: 0; transform: rotate(25deg) translateX(0); }
+    15% { opacity: 1; }
+    100% { opacity: 0; transform: rotate(25deg) translateX(70vw); }
+  }
+</style>

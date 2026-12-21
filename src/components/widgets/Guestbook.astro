@@ -1,0 +1,76 @@
+---
+/** "Sign the sky": a guestbook where each signature becomes a star. */
+import Panel from '../Panel.astro';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.guestbook')} wide id="guestbook">
+  <div class="gsky" data-gsky role="list" aria-label={t('desk.guestbookLabel')}></div>
+  <form class="gform" data-gform data-slow={t('desk.slowDown')} data-fail={t('desk.signFail')} data-count={t('desk.stars')}>
+    <label for="gname">{t('desk.name')}</label>
+    <input id="gname" name="name" maxlength="20" autocomplete="nickname" placeholder={t('desk.leaveStar')} required />
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+    <button type="submit" class="btn">{t('desk.sign')}</button>
+  </form>
+  <p class="status" data-gstatus aria-live="polite"></p>
+</Panel>
+
+<script>
+  type Star = { name: string; x: number; y: number };
+  const sky = document.querySelector<HTMLElement>('[data-gsky]')!;
+  const form = document.querySelector<HTMLFormElement>('[data-gform]')!;
+  const status = document.querySelector<HTMLElement>('[data-gstatus]')!;
+
+  const add = (s: Star, fresh = false) => {
+    const el = document.createElement('span');
+    el.className = fresh ? 's fresh' : 's';
+    el.setAttribute('role', 'listitem');
+    el.style.left = `${s.x}%`;
+    el.style.top = `${s.y}%`;
+    const label = document.createElement('b');
+    label.textContent = s.name; // never innerHTML: names come from visitors
+    el.append(label);
+    sky.append(el);
+  };
+
+  try {
+    const { stars } = await (await fetch('/api/guestbook')).json();
+    (stars as Star[]).slice().reverse().forEach((s) => add(s));
+    status.textContent = form.dataset.count!.replace('{n}', String(stars.length));
+  } catch { /* empty sky */ }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    const button = form.querySelector('button')!;
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/guestbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+      if (res.status === 429) { status.textContent = form.dataset.slow!; return; }
+      if (!res.ok) throw new Error();
+      const { star } = await res.json();
+      if (star) add(star, true);
+      form.reset();
+      status.textContent = '✦';
+    } catch {
+      status.textContent = form.dataset.fail!;
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .gsky { position: relative; height: 180px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 120%, #2b1d3b, #0b0a12 70%); }
+  .gsky :global(.s) { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; }
+  .gsky :global(.s b) { position: absolute; left: 10px; top: -8px; font-size: 13px; font-weight: 400; color: var(--soft); white-space: nowrap; }
+  .gsky :global(.fresh) { animation: born 1.2s ease-out; }
+  @keyframes born { from { transform: scale(4); opacity: 0; } }
+  .gform { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  label { font-size: 14px; color: var(--soft); }
+  input { flex: 1; font: 16px var(--font-body); background: #0d0c12; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 0 10px; min-height: 44px; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; }
+  .status { margin: 6px 0 0; font-size: 13px; color: var(--soft); min-height: 1.2em; }
+</style>

@@ -1,0 +1,23 @@
+---
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const updated = new Date().toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { month: 'short', year: 'numeric' });
+---
+<footer>
+  <div class="wrap foot">
+    <div>
+      <p class="quote">{t('footer.quote')}</p>
+      <p class="small">© 2026 – ∞ · {t('footer.updated')} {updated}</p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  footer { border-top: 1px solid var(--line); margin-top: 24px; padding-block: 28px; }
+  .foot { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: center; }
+  .quote { font: 700 22px/1.2 var(--font-hand); color: var(--glow); margin: 0; }
+  .small { font-size: 14px; color: var(--soft); margin: 8px 0 0; }
+</style>

@@ -1,0 +1,34 @@
+---
+/** Hit counter ("photons received") + local time. Counts one hit per browser session. */
+import Panel from '../Panel.astro';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.photons')}>
+  <div class="digits" data-hits aria-live="off">{'-------'.split('').map((d) => <span>{d}</span>)}</div>
+  <p class="small">{t('desk.sinceFirstLight')}</p>
+</Panel>
+
+<script>
+  const box = document.querySelector<HTMLElement>('[data-hits]')!;
+  const render = (n: number) => {
+    box.replaceChildren(...String(n).padStart(7, '0').split('').map((d) => Object.assign(document.createElement('span'), { textContent: d })));
+    box.setAttribute('aria-label', String(n));
+  };
+  try {
+    let counted = false;
+    try { counted = sessionStorage.getItem('counted') === '1'; } catch {}
+    const res = await fetch('/api/counter', { method: counted ? 'GET' : 'POST' });
+    const { hits } = await res.json();
+    render(hits);
+    try { sessionStorage.setItem('counted', '1'); } catch {}
+  } catch { /* leave the dashes */ }
+</script>
+
+<style>
+  .digits { display: flex; gap: 3px; justify-content: center; margin: 6px 0; }
+  .digits :global(span) { font: 700 24px/1 var(--font-body); font-variant-numeric: tabular-nums; background: #000; color: var(--red); padding: 6px 5px; border: 1px solid #333; text-shadow: 0 0 8px var(--red); min-width: 1.3em; text-align: center; }
+  .small { font-size: 13px; color: var(--soft); text-align: center; margin: 0; }
+</style>

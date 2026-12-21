@@ -1,0 +1,50 @@
+---
+/** GitHub contributions for the last year drawn as a star field: busier days are bigger, brighter stars. */
+import Panel from '../Panel.astro';
+import { useTranslations, type Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<Panel label={t('desk.commits')} wide>
+  <svg class="csky" data-csky viewBox="0 0 530 82" role="img" aria-label={t('desk.commitsLabel')}></svg>
+  <p class="meta" data-cmeta data-lang={lang} data-tpl={t('desk.commitsTotal')} data-best={t('desk.commitsBest')} data-off={t('desk.commitsOff')}>…</p>
+</Panel>
+
+<script>
+  const svg = document.querySelector<SVGSVGElement>('[data-csky]')!;
+  const meta = document.querySelector<HTMLElement>('[data-cmeta]')!;
+  const NS = 'http://www.w3.org/2000/svg';
+  // Deterministic jitter so the "sky" looks hand-scattered but stable between visits.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  try {
+    const res = await fetch('/api/commits');
+    if (!res.ok) throw new Error();
+    const { total, days }: { total: number; days: { date: string; count: number }[] } = await res.json();
+    const max = Math.max(1, ...days.map((d) => d.count));
+    let best = days[0];
+    days.forEach((d, i) => {
+      if (d.count > best.count) best = d;
+      const week = Math.floor(i / 7), dow = i % 7;
+      const c = document.createElementNS(NS, 'circle');
+      const k = d.count / max;
+      c.setAttribute('cx', (8 + week * 9.9 + (rnd() - 0.5) * 4).toFixed(1));
+      c.setAttribute('cy', (10 + dow * 10.5 + (rnd() - 0.5) * 4).toFixed(1));
+      c.setAttribute('r', d.count ? (0.8 + k * 2.2).toFixed(2) : '0.4');
+      c.setAttribute('fill', k > 0.7 ? 'var(--red)' : '#fff');
+      c.setAttribute('opacity', d.count ? (0.35 + k * 0.65).toFixed(2) : '0.12');
+      svg.append(c);
+    });
+    const date = new Date(best.date + 'T12:00:00').toLocaleDateString(meta.dataset.lang === 'es' ? 'es-MX' : 'en-US', { month: 'short', day: 'numeric' });
+    meta.textContent = `${meta.dataset.tpl!.replace('{n}', String(total))} · ${meta.dataset.best!.replace('{n}', String(best.count)).replace('{date}', date)}`;
+  } catch {
+    meta.textContent = meta.dataset.off!;
+  }
+</script>
+
+<style>
+  .csky { display: block; width: 100%; height: auto; background: radial-gradient(ellipse at 50% 120%, #24193a, #0c0b12 70%); border-radius: 4px; border: 1px solid var(--line); }
+  .meta { margin: 8px 0 0; font-size: 14px; color: var(--soft); }
+</style>

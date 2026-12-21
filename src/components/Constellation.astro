@@ -1,0 +1,107 @@
+---
+/**
+ * Hero art: a hand-drawn constellation shaped like a small neural network.
+ * Layers go languages -> AI work -> what it becomes -> prod.
+ * `path` marks the highlighted route through the network.
+ * Every star is focusable; hovering or focusing one shows where Erick actually used it (from his projects).
+ */
+import type { Lang } from '../i18n/ui';
+interface Props { label: string; caption: string; hint: string; lang: Lang }
+const { label, caption, hint, lang } = Astro.props;
+
+const notes: Record<string, Record<Lang, string>> = {
+  python: { en: 'Sales Agent AI, AI by Gila, Peer Review Automation and FaceCat.', es: 'Sales Agent AI, AI by Gila, Peer Review Automation y FaceCat.' },
+  go: { en: 'Open Go Readme: a CLI that summarizes a repo from its AST, then drafts the docs with an LLM.', es: 'Open Go Readme: un CLI que resume un repo a partir de su AST y luego redacta la documentación con un LLM.' },
+  typescript: { en: 'A legacy JavaScript ticket service moved to NestJS, plus ecommerce admin and storefront backends.', es: 'Un servicio de tickets en JavaScript legacy migrado a NestJS, más los backends de un admin y una tienda en línea.' },
+  llms: { en: 'Local and hosted models behind LiteLLM and Ollama in Sales Agent AI.', es: 'Modelos locales y en la nube detrás de LiteLLM y Ollama en Sales Agent AI.' },
+  agents: { en: 'Sales Agent AI: configuration, routing, streaming and bounded tool execution.', es: 'Sales Agent AI: configuración, enrutamiento, streaming y ejecución acotada de herramientas.' },
+  rag: { en: 'Retrieval and request routing for AI by Gila, a speech-based assistant.', es: 'Recuperación de información y enrutamiento de solicitudes para AI by Gila, un asistente por voz.' },
+  apis: { en: 'Reporting, authentication and customer-service chat services for an ecommerce admin site.', es: 'Servicios de reportes, autenticación y chat de atención al cliente para un admin de ecommerce.' },
+  backend: { en: 'Distributed Ticket Receiver (Django, Celery, PostgreSQL) and the NestJS migration.', es: 'Distributed Ticket Receiver (Django, Celery, PostgreSQL) y la migración a NestJS.' },
+  'dev tools': { en: 'Open Go Readme and OmniAerea (Kanban plus Git context for AI-assisted development).', es: 'Open Go Readme y OmniAerea (Kanban con contexto de Git para desarrollo asistido por IA).' },
+  automation: { en: 'Peer Review Automation: reading merge requests and review patterns with Playwright and an LLM.', es: 'Peer Review Automation: analiza merge requests y patrones de revisión con Playwright y un LLM.' },
+  prod: { en: 'A real-time dashboard and workflow fixes on a ticketing SaaS that people use every day.', es: 'Un dashboard en tiempo real y mejoras de flujo en un SaaS de tickets que se usa a diario.' },
+};
+
+type Star = [x: number, y: number, name: string];
+const layers: Star[][] = [
+  [[70, 90, 'python'], [60, 200, 'go'], [80, 300, 'typescript']],
+  [[200, 60, 'llms'], [215, 150, 'agents'], [200, 240, 'rag'], [220, 325, 'apis']],
+  [[350, 110, 'backend'], [340, 215, 'dev tools'], [360, 300, 'automation']],
+  [[470, 190, 'prod']],
+];
+const path: [number, number][] = [[0, 0], [1, 1], [2, 0], [3, 0]];
+const onPath = (l: number, i: number) => path.some(([a, b]) => a === l && b === i);
+
+const edges = layers.slice(1).flatMap((next, l) =>
+  layers[l].flatMap(([x1, y1]) => next.map(([x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`)),
+).join(' ');
+const route = 'M' + path.map(([l, i]) => `${layers[l][i][0]} ${layers[l][i][1]}`).join(' L');
+const dust: [number, number, number][] = [
+  [30, 30, 1.2], [150, 360, 1], [500, 40, 1.4], [500, 330, 1], [290, 20, 1],
+  [420, 90, 1.1], [140, 110, 1], [280, 270, 1], [430, 300, 1.2],
+];
+---
+<figure>
+  <svg viewBox="0 0 520 380" role="group" aria-label={label}>
+    <g fill="#fff" opacity=".45">
+      {dust.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}
+    </g>
+    <path d={edges} fill="none" stroke="var(--ink)" stroke-opacity=".16" stroke-width="1" />
+    <path d={route} class="route" fill="none" stroke="var(--red)" stroke-opacity=".8" stroke-width="1.8" stroke-dasharray="5 6" />
+    <g class="stars">
+      {layers.map((layer, l) => layer.map(([x, y, name], i) => {
+        const hot = onPath(l, i);
+        const r = l === layers.length - 1 ? 7 : hot ? 5 : 3.5;
+        return (
+          <g class="star" tabindex="0" role="img" aria-label={`${name}: ${notes[name][lang]}`} data-note={notes[name][lang]} data-name={name}>
+            <circle cx={x} cy={y} r={r + 16} fill="transparent" />
+            {hot && <circle cx={x} cy={y} r={r + 11} fill="var(--red)" opacity=".16" />}
+            <circle cx={x} cy={y} r={r} fill={hot ? 'var(--red)' : '#fff'} />
+            <text x={x} y={y - 14} text-anchor="middle">{name}</text>
+          </g>
+        );
+      }))}
+    </g>
+  </svg>
+  <p class="note" data-sky-note aria-hidden="true" data-hint={hint}>{hint}</p>
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<script>
+  for (const fig of document.querySelectorAll<HTMLElement>('figure:has([data-sky-note])')) {
+    const note = fig.querySelector<HTMLElement>('[data-sky-note]')!;
+    const stars = fig.querySelectorAll<SVGGElement>('.star');
+    const show = (s?: SVGGElement) => {
+      stars.forEach((x) => x.classList.toggle('lit', x === s));
+      note.replaceChildren();
+      if (!s) { note.textContent = note.dataset.hint!; return; }
+      const b = document.createElement('b');
+      b.textContent = `${s.dataset.name} → `;
+      note.append(b, s.dataset.note!);
+    };
+    stars.forEach((s) => {
+      s.addEventListener('mouseenter', () => show(s));
+      s.addEventListener('focus', () => show(s));
+      s.addEventListener('mouseleave', () => show());
+      s.addEventListener('blur', () => show());
+    });
+  }
+</script>
+
+<style>
+  figure { margin: 0; }
+  svg { width: 100%; height: auto; display: block; }
+  .stars { font: 700 22px var(--font-hand); fill: var(--glow); }
+  figcaption { font: 700 20px/1 var(--font-hand); color: var(--soft); text-align: right; margin-top: 6px; }
+  .star { cursor: help; outline: none; }
+  .star circle, .star text { transition: opacity 0.2s, fill 0.2s; }
+  .stars:has(.lit) .star:not(.lit) { opacity: 0.35; }
+  .star.lit text, .star:focus-visible text { fill: var(--ink); }
+  .star:focus-visible circle:nth-of-type(2) { stroke: var(--glow); stroke-width: 2; }
+  .note { min-height: 3.2em; margin: -4px 0 0; padding-left: 12px; border-left: 2px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--soft); }
+  .note :global(b) { color: var(--glow); font-weight: 700; }
+  .route { animation: march 2.4s linear infinite; }
+  @keyframes march { to { stroke-dashoffset: -22; } }
+  @media (prefers-reduced-motion: reduce) { .route { animation: none; } }
+</style>
