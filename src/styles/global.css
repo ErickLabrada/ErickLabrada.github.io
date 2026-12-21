@@ -18,6 +18,7 @@
 
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: 72px; scroll-behavior: smooth; }
+@media (max-width: 560px) { html { scroll-padding-top: 176px; } } /* the header wraps to 2-3 rows */
 body {
   margin: 0;
   background: var(--bg);

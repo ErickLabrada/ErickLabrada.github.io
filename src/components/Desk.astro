@@ -10,14 +10,20 @@ import CommitSky from './widgets/CommitSky.astro';
 import Photons from './widgets/Photons.astro';
 import Guestbook from './widgets/Guestbook.astro';
 import Music from './widgets/Music.astro';
+import Contact from './Contact.astro';
 import { useTranslations, type Lang } from '../i18n/ui';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 ---
 <section id="desk" class="wrap">
-  <h2>{t('desk.title')}</h2>
-  <p class="sub">{t('desk.sub')}</p>
+  <div class="head">
+    <div>
+      <h2>{t('desk.title')}</h2>
+      <p class="sub">{t('desk.sub')}</p>
+    </div>
+    <Contact lang={lang} />
+  </div>
   <div class="board">
     <div class="cell" style="grid-area: sky"><SkyTonight lang={lang} /></div>
     <div class="cell" style="grid-area: ev"><NextSkyEvent lang={lang} /></div>
@@ -34,6 +40,8 @@ const t = useTranslations(lang);
 </section>
 
 <style>
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; margin-bottom: 20px; }
+  .head .sub { margin: 0; }
   /*
    * 12-column board with uneven spans so the columns don't line up row to row.
    * Each widget sits in a .cell that names its grid area.
@@ -53,7 +61,7 @@ const t = useTranslations(lang);
   @media (max-width: 1000px) {
     .board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: none; grid-auto-flow: dense; }
     .cell { grid-area: auto !important; }
-    .cell:has(> :global(.wide)), .cell:has(> :global(.full)) { grid-column: span 2; }
+    .cell:has(> :global(.wide)), .cell:has(> :global(.full)) { grid-column: span 2 !important; }
   }
-  @media (max-width: 560px) { .board { grid-template-columns: minmax(0, 1fr); } .cell { grid-column: auto !important; } }
+  @media (max-width: 560px) { .board { grid-template-columns: minmax(0, 1fr); } .board > .cell:has(*) { grid-column: auto !important; } }
 </style>
